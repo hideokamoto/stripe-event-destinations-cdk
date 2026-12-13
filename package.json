@@ -1,0 +1,45 @@
+{
+  "name": "stripe-event-destinations-cdk",
+  "version": "0.1.0",
+  "description": "TypeScript AWS CDK constructs for Stripe v2 Event Destinations",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "assets"
+  ],
+  "scripts": {
+    "build": "pnpm build:lib && pnpm build:provider",
+    "build:lib": "tsc -p tsconfig.build.json",
+    "build:provider": "esbuild src/provider/handler.ts --bundle --platform=node --target=node22 --format=cjs --outfile=assets/provider/index.js --external:aws-sdk/* --minify",
+    "clean": "rm -rf dist assets coverage",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "prepack": "pnpm build",
+    "pretest": "pnpm build:provider"
+  },
+  "peerDependencies": {
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-ssm": "3.1189.0",
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "^22.0.0",
+    "aws-cdk-lib": "2.279.0",
+    "constructs": "10.8.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "zod": "^4.6.7"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22"
+  }
+}
