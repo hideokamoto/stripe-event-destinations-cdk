@@ -202,6 +202,85 @@ corepack pnpm destroy
 
 スタック削除時にStripe側のdestinationとsigning secret parameterも削除されます。自分で登録した `/stripe/test/api-key` は必要なければ別途削除してください。
 
+
+## Kotodayori版Webhookサンプルをdeployして試す
+
+`examples/webhook-kotodayori` は、`examples/webhook` と同じ構成をKotodayoriで実装したサンプルです。`@kotodayori/lambda` がLambda Function URLのrequestを受け取り、`@kotodayori/stripe` が署名検証とevent parsingを行い、`customer.created` のhandlerへroutingします。
+
+使い分けは次のとおりです。
+
+| サンプル | 用途 |
+| --- | --- |
+| `examples/webhook` | Constructがsigning secretを正しく配置し、受信側がraw bodyを検証できることを確認する最小構成 |
+| `examples/webhook-kotodayori` | Kotodayoriのverifier/routerを使うアプリケーション側実装の例 |
+
+このサンプルは `eventPayload: 'snapshot'` 前提です。Kotodayori 2.xの `createStripeVerifier` はStripe SDKの `constructEventAsync` を使うため、v2 thin event notificationには対応していません。thin eventsを使う場合は `parseEventNotification` ベースの実装が必要です。
+
+Kotodayoriのverifier自体は単一secretを受け取ります。このサンプルはnamespace配下のsecretを毎回読み、旧secretと新secretを順に試すadapterを挟んでいます。destination replacement中の検証失敗を減らすためです。署名検証ではStripe APIを呼ばないため、受信LambdaにはStripe APIキーの読み取り権限を付けていません。SDK初期化用のdummy keyだけをコードへ埋め込んでいます。
+
+### 1. リポジトリを取得して依存関係を入れる
+
+```bash
+git clone https://github.com/hideokamoto/stripe-event-destinations-cdk.git
+cd stripe-event-destinations-cdk
+corepack pnpm install
+corepack pnpm build
+cd examples/webhook-kotodayori
+corepack pnpm install
+```
+
+### 2. AWS環境とStripe APIキーを準備する
+
+「Stripe APIキーの登録」とEventBridgeサンプルの「AWS環境を選ぶ」「必要ならCDK bootstrapする」を先に済ませてください。
+
+### 3. CloudFormationテンプレートを確認する
+
+```bash
+corepack pnpm synth
+```
+
+`Custom::StripeEventDestination`、`AWS::Lambda::Function`、`AWS::Lambda::Url`、`AWS::Logs::LogGroup` が生成されれば成功です。
+
+### 4. deployする
+
+```bash
+corepack pnpm deploy
+```
+
+deploy時にStripe側へwebhook destinationが作成され、signing secretが `/stripe/event-destinations/cdk-webhook-kotodayori-example/<destination-id>/signing-secret` へ保存されます。
+
+### 5. 不正な署名のrequestを拒否できることを確認する
+
+```bash
+FUNCTION_URL=$(aws cloudformation describe-stacks --stack-name StripeWebhookKotodayoriExampleStack --query "Stacks[0].Outputs[?OutputKey=='FunctionUrl'].OutputValue" --output text)
+curl -i -X POST "$FUNCTION_URL" -H 'content-type: application/json' -H 'stripe-signature: t=1,v1=invalid' --data '{}'
+```
+
+HTTP 400と `Verification failed` が返れば成功です。
+
+### 6. Stripeでテストイベントを発生させる
+
+```bash
+curl https://api.stripe.com/v1/customers -u "$STRIPE_TEST_SECRET_KEY:" -d email=cdk-kotodayori-example@example.com -d name="CDK Kotodayori Example"
+```
+
+### 7. CloudWatch Logsを確認する
+
+```bash
+LOG_GROUP_NAME=$(aws cloudformation describe-stacks --stack-name StripeWebhookKotodayoriExampleStack --query "Stacks[0].Outputs[?OutputKey=='LogGroupName'].OutputValue" --output text)
+aws logs filter-log-events --log-group-name "$LOG_GROUP_NAME" --limit 10
+```
+
+反映まで数十秒かかることがあります。`stripe_event_received`、`customer.created`、`customerId` が見えれば、Kotodayori経由の署名検証付き受信は成功です。signing secret本体はログへ出さないでください。
+
+### 8. 片付ける
+
+```bash
+corepack pnpm destroy
+```
+
+スタック削除時にStripe側のdestinationとsigning secret parameterも削除されます。自分で登録した `/stripe/test/api-key` は必要なければ別途削除してください。
+
 ## 自分のCDKスタックで使う
 
 ### Amazon EventBridgeに送る
