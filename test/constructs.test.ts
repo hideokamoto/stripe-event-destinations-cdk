@@ -51,6 +51,49 @@ describe('StripeWebhookDestination', () => {
     expect(JSON.stringify(template)).not.toContain('rk_test');
   });
 
+  it('uses an isolated signing-secret namespace without depending on the destination ID', () => {
+    const stack = testStack();
+    const destination = new StripeWebhookDestination(stack, 'Destination', {
+      apiKeyParameter: apiKey(stack),
+      name: 'orders webhook',
+      url: 'https://example.com/webhook',
+      enabledEvents: ['event.one'],
+      eventPayload: 'thin',
+      signingSecretParameterNamespace: 'orders-webhook',
+    });
+
+    const template = Template.fromStack(stack).toJSON();
+    const customResource = Object.values(template.Resources).find(
+      (resource) => (resource as { Type?: string }).Type === 'Custom::StripeEventDestination',
+    ) as { Properties: Record<string, unknown> };
+
+    expect(destination.signingSecretParameterPrefix).toBe(
+      '/stripe/event-destinations/orders-webhook',
+    );
+    expect(customResource.Properties.SigningSecretParameterPrefix).toBe(
+      '/stripe/event-destinations/orders-webhook',
+    );
+    expect(JSON.stringify(customResource.Properties.SigningSecretParameterArnPrefix)).toContain(
+      'parameter/stripe/event-destinations/orders-webhook',
+    );
+  });
+
+  it('rejects a signing-secret namespace that could escape the managed prefix', () => {
+    const stack = testStack();
+
+    expect(
+      () =>
+        new StripeWebhookDestination(stack, 'Destination', {
+          apiKeyParameter: apiKey(stack),
+          name: 'orders webhook',
+          url: 'https://example.com/webhook',
+          enabledEvents: ['event.one'],
+          eventPayload: 'thin',
+          signingSecretParameterNamespace: '../other',
+        }),
+    ).toThrow('signingSecretParameterNamespace');
+  });
+
   it('grants the provider only the API key parameter and managed signing-secret path', () => {
     const stack = testStack();
     new StripeWebhookDestination(stack, 'Destination', {

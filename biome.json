@@ -12,6 +12,7 @@
       "test/**/*.ts",
       "examples/**/*.json",
       "examples/**/*.js",
+      "examples/**/*.ts",
       "*.json",
       "vitest.config.mts",
       "!**/node_modules",

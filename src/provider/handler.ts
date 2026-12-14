@@ -88,6 +88,7 @@ const eventSchema = z.object({
   RequestId: z.string().min(1),
   PhysicalResourceId: z.string().optional(),
   ResourceProperties: z.unknown(),
+  OldResourceProperties: z.unknown().optional(),
 });
 
 export function createEventDestinationHandler(
@@ -116,6 +117,20 @@ export function createEventDestinationHandler(
     }
 
     if (request.RequestType === 'Update') {
+      if (isSigningSecretNamespaceReplacement(request, wireProperties)) {
+        const result = await service.create(
+          properties,
+          `${request.RequestId}:signing-secret-namespace`,
+        );
+        return {
+          PhysicalResourceId: result.physicalResourceId,
+          Data: {
+            ...(result.data ?? {}),
+            ReplacementOf: physicalResourceId,
+          },
+        };
+      }
+
       const result = await service.update(physicalResourceId, properties, request.RequestId);
       return {
         PhysicalResourceId: result.physicalResourceId,
@@ -126,6 +141,19 @@ export function createEventDestinationHandler(
     await service.delete(physicalResourceId, properties);
     return { PhysicalResourceId: physicalResourceId };
   };
+}
+
+function isSigningSecretNamespaceReplacement(
+  request: z.infer<typeof eventSchema>,
+  wireProperties: z.infer<typeof propertiesSchema>,
+): boolean {
+  if (request.RequestType !== 'Update' || request.OldResourceProperties === undefined) {
+    return false;
+  }
+  const oldWireProperties = propertiesSchema.parse(request.OldResourceProperties);
+  return (
+    oldWireProperties.SigningSecretParameterPrefix !== wireProperties.SigningSecretParameterPrefix
+  );
 }
 
 function toDomainProperties(wire: z.infer<typeof propertiesSchema>): EventDestinationProperties {
