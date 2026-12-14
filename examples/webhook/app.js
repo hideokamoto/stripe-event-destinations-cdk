@@ -51,7 +51,7 @@ class StripeWebhookExampleStack extends cdk.Stack {
           this.formatArn({
             service: 'ssm',
             resource: 'parameter',
-            resourceName: `${signingSecretParameterPrefix.slice(1)}/*`,
+            resourceName: signingSecretParameterPrefix.slice(1),
           }),
         ],
       }),
