@@ -85,6 +85,40 @@ describe('createEventDestinationHandler', () => {
     expect(result).toEqual({ PhysicalResourceId: 'ed_test_1' });
   });
 
+  it('accepts boolean properties stringified by CloudFormation custom resources', async () => {
+    let enabled: boolean | undefined;
+    const handler = createEventDestinationHandler({
+      service: {
+        async create(properties): Promise<EventDestinationResult> {
+          enabled = properties.enabled;
+          return { physicalResourceId: 'ed_test_1' };
+        },
+        async update(): Promise<EventDestinationResult> {
+          throw new Error('not used');
+        },
+        async delete(): Promise<void> {
+          throw new Error('not used');
+        },
+      },
+    });
+
+    await handler({
+      RequestType: 'Create',
+      RequestId: 'request-stringified',
+      ResourceProperties: { ...resourceProperties, Enabled: 'true' },
+    });
+
+    expect(enabled).toBe(true);
+
+    await handler({
+      RequestType: 'Create',
+      RequestId: 'request-stringified-false',
+      ResourceProperties: { ...resourceProperties, Enabled: 'false' },
+    });
+
+    expect(enabled).toBe(false);
+  });
+
   it('rejects malformed custom resource properties at the boundary', async () => {
     const handler = createEventDestinationHandler({
       service: {

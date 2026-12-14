@@ -1,0 +1,19 @@
+{
+  "name": "stripe-event-destinations-cdk-example-basic",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "synth": "cdk synth",
+    "deploy": "cdk deploy --require-approval never",
+    "destroy": "cdk destroy --force"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1",
+    "stripe-event-destinations-cdk": "file:../.."
+  },
+  "devDependencies": {
+    "aws-cdk": "^2.1100.2"
+  },
+  "packageManager": "pnpm@9.15.0"
+}
