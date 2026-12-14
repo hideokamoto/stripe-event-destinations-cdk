@@ -1,0 +1,19 @@
+{
+  "name": "stripe-event-destinations-cdk-webhook-example",
+  "private": true,
+  "scripts": {
+    "synth": "cdk synth",
+    "deploy": "cdk deploy --require-approval never",
+    "destroy": "cdk destroy --force"
+  },
+  "dependencies": {
+    "@aws-sdk/client-ssm": "3.1189.0",
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1",
+    "stripe-event-destinations-cdk": "file:../.."
+  },
+  "devDependencies": {
+    "aws-cdk": "^2.1100.2",
+    "esbuild": "0.28.2"
+  }
+}
