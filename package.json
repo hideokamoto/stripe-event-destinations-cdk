@@ -30,10 +30,14 @@
   "devDependencies": {
     "@aws-sdk/client-ssm": "3.1189.0",
     "@biomejs/biome": "2.6.11",
+    "@kotodayori/lambda": "2.1.1",
+    "@kotodayori/stripe": "2.2.0",
+    "@types/aws-lambda": "8.10.165",
     "@types/node": "^22.0.0",
     "aws-cdk-lib": "2.279.0",
     "constructs": "10.8.1",
     "esbuild": "0.28.2",
+    "stripe": "23.3.0",
     "typescript": "5.9.3",
     "vitest": "5.1.2",
     "zod": "^4.6.7"

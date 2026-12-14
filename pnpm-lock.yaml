@@ -14,6 +14,15 @@ importers:
       '@biomejs/biome':
         specifier: 2.6.11
         version: 2.6.11
+      '@kotodayori/lambda':
+        specifier: 2.1.1
+        version: 2.1.1
+      '@kotodayori/stripe':
+        specifier: 2.2.0
+        version: 2.2.0(stripe@23.3.0(@types/node@22.20.8))
+      '@types/aws-lambda':
+        specifier: 8.10.165
+        version: 8.10.165
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.8
@@ -26,6 +35,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      stripe:
+        specifier: 23.3.0
+        version: 23.3.0(@types/node@22.20.8)
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -346,6 +358,17 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
+  '@kotodayori/core@2.1.1':
+    resolution: {integrity: sha512-adFySEfLPZCnnAUL4VKHGkB3MjNFWcJh6Q/yTpdBymtrkJ1IesxjTyw21BeGUse4yVXF+xYjLFLq9wqRDo+asw==}
+
+  '@kotodayori/lambda@2.1.1':
+    resolution: {integrity: sha512-OH/sXYiUiFgJtBhK5YK1KubyUE5affsv7k4yiXRoO2AysH7P8gCqdcbuCaO/eWIyqXiYFuo0lQY9+MCgvg2p8g==}
+
+  '@kotodayori/stripe@2.2.0':
+    resolution: {integrity: sha512-qvHP/DQ1AeQUOV6cG0+RLfKvoomvVD74KBCX3W8EJFMOVtCZN1+EjuKcmBoPLp5f0N/Su2GfQ7PjcUwPxAX39w==}
+    peerDependencies:
+      stripe: '>=23.0.0'
+
   '@oxc-project/types@0.161.0':
     resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
 
@@ -470,6 +493,9 @@ packages:
   '@smithy/types@4.21.0':
     resolution: {integrity: sha512-4zXqqxCPZFUQ5ByaqaCrMCiaKo2aJ7df05sVEy+hdWMtDzNXIkPoy8S0ZpgYZSrBAii/3YtLAAkfq92lNeEd0g==}
     engines: {node: '>=18.0.0'}
+
+  '@types/aws-lambda@8.10.165':
+    resolution: {integrity: sha512-zV/gCSRMFsLEmU/IjbDSP62ASJYKQx2CGR1nuwUFJapA3kDYdB1xQ9JUkUDo+N0Mx9j69qTJK6i41ZpGvILvQQ==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -673,6 +699,15 @@ packages:
 
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
+
+  stripe@23.3.0:
+    resolution: {integrity: sha512-bRi5Ow6G0/d+S+lOhlLnpMUqg5j0ZmW/64/GO+Y37VuJghaRctpF0ypnUcC9WKlFczzyFOgZImZsEfR6PPXG6w==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@types/node': '>=20'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
 
   tinybench@6.2.5:
     resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
@@ -1072,6 +1107,17 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
+  '@kotodayori/core@2.1.1': {}
+
+  '@kotodayori/lambda@2.1.1':
+    dependencies:
+      '@kotodayori/core': 2.1.1
+
+  '@kotodayori/stripe@2.2.0(stripe@23.3.0(@types/node@22.20.8))':
+    dependencies:
+      '@kotodayori/core': 2.1.1
+      stripe: 23.3.0(@types/node@22.20.8)
+
   '@oxc-project/types@0.161.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
@@ -1158,6 +1204,8 @@ snapshots:
   '@smithy/types@4.21.0':
     dependencies:
       tslib: 2.9.1
+
+  '@types/aws-lambda@8.10.165': {}
 
   '@types/chai@5.2.3':
     dependencies:
@@ -1339,6 +1387,10 @@ snapshots:
   source-map-js@1.3.0: {}
 
   std-env@4.3.0: {}
+
+  stripe@23.3.0(@types/node@22.20.8):
+    optionalDependencies:
+      '@types/node': 22.20.8
 
   tinybench@6.2.5: {}
 
