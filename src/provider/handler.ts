@@ -48,7 +48,11 @@ const propertiesSchema = z
       )
       .min(1)
       .optional(),
-    Enabled: z.boolean(),
+    Enabled: z.preprocess((value) => {
+      if (value === 'true') return true;
+      if (value === 'false') return false;
+      return value;
+    }, z.boolean()),
     Description: z.string().optional(),
     Metadata: z.record(z.string(), z.string()).optional(),
     SnapshotApiVersion: z.string().optional(),
