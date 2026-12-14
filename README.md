@@ -137,7 +137,7 @@ aws ssm delete-parameter --name /stripe/test/api-key
 
 destination IDはdeploy中にStripeが発行します。そのため、destination IDを含むparameter名を受信Lambdaの環境変数へ直接入れると、Lambda URLを使うdestinationとの間で循環依存になります。このサンプルは `signingSecretParameterNamespace` で `/stripe/event-destinations/cdk-webhook-example` を指定し、その配下のsecretを `GetParametersByPath` で読みます。destination replacement中も旧secretと新secretを順に試せます。
 
-namespaceは受信Lambdaごとに一意にしてください。一度deployしたnamespaceは後から変更できません。
+namespaceは受信Lambdaごとに一意にしてください。deploy後に変更するとdestinationはreplaceされます。受信側の設定変更中は署名検証が一時的に失敗することがあるため、通常は変更しないでください。
 
 ### 1. リポジトリを取得して依存関係を入れる
 
@@ -264,7 +264,7 @@ const destination = new StripeWebhookDestination(stack, 'StripeWebhook', {
 });
 ```
 
-signing secretは作成時だけStripeから返されます。このライブラリはそれをSSM SecureStringへ保存し、secret本体はテンプレートに出しません。`signingSecretParameterNamespace`を指定すると、保存先は `/stripe/event-destinations/<namespace>/<destination-id>/signing-secret` になります。namespaceは受信側ごとに一意にし、deploy後は変更しないでください。
+signing secretは作成時だけStripeから返されます。このライブラリはそれをSSM SecureStringへ保存し、secret本体はテンプレートに出しません。`signingSecretParameterNamespace`を指定すると、保存先は `/stripe/event-destinations/<namespace>/<destination-id>/signing-secret` になります。namespaceは受信側ごとに一意にし、deploy後は通常変更しないでください。
 
 受信Lambdaを同じスタックで作り、そのLambda Function URLをdestinationへ渡す場合は、`examples/webhook`のようにnamespace配下を `GetParametersByPath`で読んでください。`destination.signingSecretParameterName`をLambdaの環境変数へ入れると、destination IDとLambda URLの間で循環依存になります。
 

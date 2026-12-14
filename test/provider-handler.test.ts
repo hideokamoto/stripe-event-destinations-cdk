@@ -119,11 +119,16 @@ describe('createEventDestinationHandler', () => {
     expect(enabled).toBe(false);
   });
 
-  it('rejects signing-secret namespace changes instead of orphaning the active secret', async () => {
+  it('replaces the destination when the signing-secret namespace changes', async () => {
+    const createdPrefixes: string[] = [];
     const handler = createEventDestinationHandler({
       service: {
-        async create(): Promise<EventDestinationResult> {
-          throw new Error('not used');
+        async create(properties): Promise<EventDestinationResult> {
+          createdPrefixes.push(properties.signingSecretParameterPrefix);
+          return {
+            physicalResourceId: 'we_test_new',
+            data: { DestinationId: 'we_test_new' },
+          };
         },
         async update(): Promise<EventDestinationResult> {
           throw new Error('update must not run');
@@ -134,18 +139,25 @@ describe('createEventDestinationHandler', () => {
       },
     });
 
-    await expect(
-      handler({
-        RequestType: 'Update',
-        RequestId: 'request-namespace-change',
-        PhysicalResourceId: 'we_test_1',
-        ResourceProperties: {
-          ...resourceProperties,
-          SigningSecretParameterPrefix: '/stripe/event-destinations/new-namespace',
-        },
-        OldResourceProperties: resourceProperties,
-      }),
-    ).rejects.toThrow('signingSecretParameterNamespace cannot be updated');
+    const result = await handler({
+      RequestType: 'Update',
+      RequestId: 'request-namespace-change',
+      PhysicalResourceId: 'we_test_old',
+      ResourceProperties: {
+        ...resourceProperties,
+        SigningSecretParameterPrefix: '/stripe/event-destinations/new-namespace',
+      },
+      OldResourceProperties: resourceProperties,
+    });
+
+    expect(createdPrefixes).toEqual(['/stripe/event-destinations/new-namespace']);
+    expect(result).toEqual({
+      PhysicalResourceId: 'we_test_new',
+      Data: {
+        DestinationId: 'we_test_new',
+        ReplacementOf: 'we_test_old',
+      },
+    });
   });
 
   it('rejects malformed custom resource properties at the boundary', async () => {

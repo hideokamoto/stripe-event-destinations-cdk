@@ -98,7 +98,6 @@ export function createEventDestinationHandler(
     const request = eventSchema.parse(event);
     const wireProperties = propertiesSchema.parse(request.ResourceProperties);
     const properties = toDomainProperties(wireProperties);
-    assertImmutableSigningSecretNamespace(request, wireProperties);
     const service =
       'service' in dependencies
         ? dependencies.service
@@ -118,6 +117,20 @@ export function createEventDestinationHandler(
     }
 
     if (request.RequestType === 'Update') {
+      if (isSigningSecretNamespaceReplacement(request, wireProperties)) {
+        const result = await service.create(
+          properties,
+          `${request.RequestId}:signing-secret-namespace`,
+        );
+        return {
+          PhysicalResourceId: result.physicalResourceId,
+          Data: {
+            ...(result.data ?? {}),
+            ReplacementOf: physicalResourceId,
+          },
+        };
+      }
+
       const result = await service.update(physicalResourceId, properties, request.RequestId);
       return {
         PhysicalResourceId: result.physicalResourceId,
@@ -130,19 +143,17 @@ export function createEventDestinationHandler(
   };
 }
 
-function assertImmutableSigningSecretNamespace(
+function isSigningSecretNamespaceReplacement(
   request: z.infer<typeof eventSchema>,
   wireProperties: z.infer<typeof propertiesSchema>,
-): void {
-  if (request.RequestType !== 'Update' || request.OldResourceProperties === undefined) return;
-  const oldWireProperties = propertiesSchema.parse(request.OldResourceProperties);
-  if (
-    oldWireProperties.SigningSecretParameterPrefix !== wireProperties.SigningSecretParameterPrefix
-  ) {
-    throw new Error(
-      'signingSecretParameterNamespace cannot be updated; create a new webhook destination instead',
-    );
+): boolean {
+  if (request.RequestType !== 'Update' || request.OldResourceProperties === undefined) {
+    return false;
   }
+  const oldWireProperties = propertiesSchema.parse(request.OldResourceProperties);
+  return (
+    oldWireProperties.SigningSecretParameterPrefix !== wireProperties.SigningSecretParameterPrefix
+  );
 }
 
 function toDomainProperties(wire: z.infer<typeof propertiesSchema>): EventDestinationProperties {
