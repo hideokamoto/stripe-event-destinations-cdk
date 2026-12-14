@@ -5,13 +5,17 @@ const lambda = require('aws-cdk-lib/aws-lambda');
 const nodejs = require('aws-cdk-lib/aws-lambda-nodejs');
 const logs = require('aws-cdk-lib/aws-logs');
 const ssm = require('aws-cdk-lib/aws-ssm');
-const { StripeWebhookDestination } = require('stripe-event-destinations-cdk');
+const {
+  StripeWebhookDestination,
+  STRIPE_SIGNING_SECRET_PARAMETER_PREFIX,
+} = require('stripe-event-destinations-cdk');
 
 class StripeWebhookExampleStack extends cdk.Stack {
   constructor(scope, id, props) {
     super(scope, id, props);
 
-    const signingSecretParameterPrefix = '/stripe/event-destinations';
+    const signingSecretParameterNamespace = 'cdk-webhook-example';
+    const signingSecretParameterPrefix = `${STRIPE_SIGNING_SECRET_PARAMETER_PREFIX}/${signingSecretParameterNamespace}`;
     const apiKeyParameterName = process.env.STRIPE_API_KEY_PARAMETER_NAME || '/stripe/test/api-key';
     const apiKeyParameter = ssm.StringParameter.fromSecureStringParameterAttributes(
       this,
@@ -63,6 +67,7 @@ class StripeWebhookExampleStack extends cdk.Stack {
       url: functionUrl.url,
       enabledEvents: ['customer.created'],
       eventPayload: 'snapshot',
+      signingSecretParameterNamespace,
     });
 
     new cdk.CfnOutput(this, 'DestinationId', { value: destination.destinationId });

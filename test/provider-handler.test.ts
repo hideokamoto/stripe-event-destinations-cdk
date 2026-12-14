@@ -119,6 +119,35 @@ describe('createEventDestinationHandler', () => {
     expect(enabled).toBe(false);
   });
 
+  it('rejects signing-secret namespace changes instead of orphaning the active secret', async () => {
+    const handler = createEventDestinationHandler({
+      service: {
+        async create(): Promise<EventDestinationResult> {
+          throw new Error('not used');
+        },
+        async update(): Promise<EventDestinationResult> {
+          throw new Error('update must not run');
+        },
+        async delete(): Promise<void> {
+          throw new Error('not used');
+        },
+      },
+    });
+
+    await expect(
+      handler({
+        RequestType: 'Update',
+        RequestId: 'request-namespace-change',
+        PhysicalResourceId: 'we_test_1',
+        ResourceProperties: {
+          ...resourceProperties,
+          SigningSecretParameterPrefix: '/stripe/event-destinations/new-namespace',
+        },
+        OldResourceProperties: resourceProperties,
+      }),
+    ).rejects.toThrow('signingSecretParameterNamespace cannot be updated');
+  });
+
   it('rejects malformed custom resource properties at the boundary', async () => {
     const handler = createEventDestinationHandler({
       service: {

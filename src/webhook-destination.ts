@@ -6,11 +6,15 @@ import {
   type StripeEventDestinationCommonProps,
   validateCommonProps,
 } from './common';
-import { createStripeEventDestinationResource } from './internal-provider';
+import {
+  createStripeEventDestinationResource,
+  SIGNING_SECRET_PARAMETER_PREFIX,
+} from './internal-provider';
 import type { StripeDestinationType, StripeEventSourceScope } from './provider/types';
 
 export interface StripeWebhookDestinationProps extends StripeEventDestinationCommonProps {
   readonly url: string;
+  readonly signingSecretParameterNamespace?: string;
 }
 
 export class StripeWebhookDestination extends Construct {
@@ -20,6 +24,7 @@ export class StripeWebhookDestination extends Construct {
   readonly webhookEndpointUrl: string;
   readonly signingSecretParameterName: string;
   readonly signingSecretParameterArn: string;
+  readonly signingSecretParameterPrefix: string;
   readonly stripeEventDestinationFingerprint: {
     readonly type: StripeDestinationType;
     readonly target: string;
@@ -31,6 +36,10 @@ export class StripeWebhookDestination extends Construct {
   constructor(scope: Construct, id: string, props: StripeWebhookDestinationProps) {
     super(scope, id);
     validateCommonProps(props);
+    validateSigningSecretParameterNamespace(props.signingSecretParameterNamespace);
+    this.signingSecretParameterPrefix = resolveSigningSecretParameterPrefix(
+      props.signingSecretParameterNamespace,
+    );
 
     this.customResource = createStripeEventDestinationResource(this, {
       apiKeyParameter: props.apiKeyParameter,
@@ -44,6 +53,7 @@ export class StripeWebhookDestination extends Construct {
       metadata: props.metadata,
       snapshotApiVersion: props.snapshotApiVersion,
       webhookEndpointUrl: props.url,
+      signingSecretParameterPrefix: this.signingSecretParameterPrefix,
     });
 
     this.destinationId = this.customResource.getAttString('DestinationId');
@@ -70,5 +80,19 @@ export class StripeWebhookDestination extends Construct {
       actions: ['ssm:GetParameter'],
       resourceArns: [this.signingSecretParameterArn],
     });
+  }
+}
+
+function resolveSigningSecretParameterPrefix(namespace: string | undefined): string {
+  if (namespace === undefined) return SIGNING_SECRET_PARAMETER_PREFIX;
+  return `${SIGNING_SECRET_PARAMETER_PREFIX}/${namespace}`;
+}
+
+function validateSigningSecretParameterNamespace(namespace: string | undefined): void {
+  if (namespace === undefined) return;
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(namespace)) {
+    throw new Error(
+      'signingSecretParameterNamespace must start with an alphanumeric character and contain only letters, numbers, hyphens, and underscores',
+    );
   }
 }

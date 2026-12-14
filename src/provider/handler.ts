@@ -88,6 +88,7 @@ const eventSchema = z.object({
   RequestId: z.string().min(1),
   PhysicalResourceId: z.string().optional(),
   ResourceProperties: z.unknown(),
+  OldResourceProperties: z.unknown().optional(),
 });
 
 export function createEventDestinationHandler(
@@ -97,6 +98,7 @@ export function createEventDestinationHandler(
     const request = eventSchema.parse(event);
     const wireProperties = propertiesSchema.parse(request.ResourceProperties);
     const properties = toDomainProperties(wireProperties);
+    assertImmutableSigningSecretNamespace(request, wireProperties);
     const service =
       'service' in dependencies
         ? dependencies.service
@@ -126,6 +128,21 @@ export function createEventDestinationHandler(
     await service.delete(physicalResourceId, properties);
     return { PhysicalResourceId: physicalResourceId };
   };
+}
+
+function assertImmutableSigningSecretNamespace(
+  request: z.infer<typeof eventSchema>,
+  wireProperties: z.infer<typeof propertiesSchema>,
+): void {
+  if (request.RequestType !== 'Update' || request.OldResourceProperties === undefined) return;
+  const oldWireProperties = propertiesSchema.parse(request.OldResourceProperties);
+  if (
+    oldWireProperties.SigningSecretParameterPrefix !== wireProperties.SigningSecretParameterPrefix
+  ) {
+    throw new Error(
+      'signingSecretParameterNamespace cannot be updated; create a new webhook destination instead',
+    );
+  }
 }
 
 function toDomainProperties(wire: z.infer<typeof propertiesSchema>): EventDestinationProperties {

@@ -61,11 +61,14 @@ export function grantProviderPermissions(
   );
 }
 
-export function signingSecretArnPrefix(stack: Stack): string {
+export function signingSecretArnPrefix(
+  stack: Stack,
+  parameterPrefix = SIGNING_SECRET_PARAMETER_PREFIX,
+): string {
   return stack.formatArn({
     service: 'ssm',
     resource: 'parameter',
-    resourceName: 'stripe/event-destinations',
+    resourceName: parameterPrefix.replace(/^\//, ''),
   });
 }
 
@@ -76,8 +79,11 @@ export function customResourceProperties(
     'signingSecretParameterPrefix' | 'signingSecretParameterArnPrefix'
   > & {
     apiKeyParameter: { parameterName: string };
+    signingSecretParameterPrefix?: string | undefined;
   },
 ): Record<string, unknown> {
+  const signingSecretParameterPrefix =
+    input.signingSecretParameterPrefix ?? SIGNING_SECRET_PARAMETER_PREFIX;
   const properties: Record<string, unknown> = {
     ApiKeyParameterName: input.apiKeyParameter.parameterName,
     Type: input.type,
@@ -85,8 +91,11 @@ export function customResourceProperties(
     EnabledEvents: input.enabledEvents,
     EventPayload: input.eventPayload,
     Enabled: input.enabled,
-    SigningSecretParameterPrefix: SIGNING_SECRET_PARAMETER_PREFIX,
-    SigningSecretParameterArnPrefix: signingSecretArnPrefix(Stack.of(scope)),
+    SigningSecretParameterPrefix: signingSecretParameterPrefix,
+    SigningSecretParameterArnPrefix: signingSecretArnPrefix(
+      Stack.of(scope),
+      signingSecretParameterPrefix,
+    ),
   };
 
   if (input.eventsFrom !== undefined) properties.EventsFrom = input.eventsFrom;
@@ -116,6 +125,7 @@ export function createStripeEventDestinationResource(
       parameterName: string;
       grantRead(grantee: iam.IGrantable): iam.Grant;
     };
+    signingSecretParameterPrefix?: string | undefined;
   },
 ): CustomResource {
   const { provider, onEventHandler } = providerFor(scope);
