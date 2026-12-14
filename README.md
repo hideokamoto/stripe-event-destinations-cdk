@@ -36,10 +36,18 @@ GitHub経由のインストール時に `prepack` が実行され、`dist/` とL
 
 CDKはAPIキー本体を受け取りません。SSM SecureStringのparameter名だけを参照します。parameterはdeploy先と同じAWSアカウント/リージョンへ登録してください。
 
+まず次を実行し、画面に表示されない入力へStripeキーを貼り付けてEnterを押します。キーを `export` 行へ直接書くとシェル履歴へ残るため、ここでは対話入力にします。
+
+```bash
+read -s STRIPE_TEST_SECRET_KEY
+```
+
+続いて次を実行します。
+
 ```bash
 export AWS_PROFILE=使うAWSプロファイル名
 export AWS_REGION=ap-northeast-1
-export STRIPE_TEST_SECRET_KEY=rk_test_ここに自分のキー
+export STRIPE_TEST_SECRET_KEY
 aws ssm put-parameter --name /stripe/test/api-key --type SecureString --value "$STRIPE_TEST_SECRET_KEY" --overwrite
 ```
 
