@@ -10,6 +10,8 @@
     "includes": [
       "src/**/*.ts",
       "test/**/*.ts",
+      "examples/**/*.json",
+      "examples/**/*.js",
       "*.json",
       "vitest.config.mts",
       "!**/node_modules",
