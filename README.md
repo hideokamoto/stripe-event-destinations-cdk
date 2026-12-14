@@ -53,7 +53,7 @@ aws ssm put-parameter --name /stripe/test/api-key --type SecureString --value "$
 
 このキーはGitへコミットしないでください。`--overwrite`を付けているため、既存parameterを同じ名前で更新できます。
 
-## 最小サンプルをdeployして試す
+## EventBridgeサンプルをdeployして試す
 
 `examples/basic` は `customer.created` をAmazon EventBridgeで受け取り、CloudWatch Logsへ書き込む最小構成です。
 
@@ -131,6 +131,77 @@ corepack pnpm destroy
 aws ssm delete-parameter --name /stripe/test/api-key
 ```
 
+## Webhook署名検証サンプルをdeployして試す
+
+`examples/webhook` はLambda Function URLで `customer.created` を受け取ります。Lambdaは `Stripe-Signature` headerの `v1` HMACをraw bodyに対して検証し、検証できたrequestだけevent IDとevent typeをCloudWatch Logsへ書きます。Function URLはpublicですが、署名がないrequestや署名が不正なrequestは400を返します。
+
+destination IDはdeploy中にStripeが発行します。そのため、destination IDを含むparameter名を受信Lambdaの環境変数へ直接入れると、Lambda URLを使うdestinationとの間で循環依存になります。このサンプルは `signingSecretParameterNamespace` で `/stripe/event-destinations/cdk-webhook-example` を指定し、その配下のsecretを `GetParametersByPath` で読みます。destination replacement中も旧secretと新secretを順に試せます。
+
+namespaceは受信Lambdaごとに一意にしてください。一度deployしたnamespaceは後から変更できません。
+
+### 1. リポジトリを取得して依存関係を入れる
+
+```bash
+git clone https://github.com/hideokamoto/stripe-event-destinations-cdk.git
+cd stripe-event-destinations-cdk
+corepack pnpm install
+corepack pnpm build
+cd examples/webhook
+corepack pnpm install
+```
+
+### 2. AWS環境とStripe APIキーを準備する
+
+「Stripe APIキーの登録」とEventBridgeサンプルの「AWS環境を選ぶ」「必要ならCDK bootstrapする」を先に済ませてください。
+
+### 3. CloudFormationテンプレートを確認する
+
+```bash
+corepack pnpm synth
+```
+
+`Custom::StripeEventDestination`、`AWS::Lambda::Function`、`AWS::Lambda::Url`、`AWS::Logs::LogGroup` が生成されれば成功です。
+
+### 4. deployする
+
+```bash
+corepack pnpm deploy
+```
+
+deploy時にStripe側へwebhook destinationが作成され、signing secretが `/stripe/event-destinations/cdk-webhook-example/<destination-id>/signing-secret` へ保存されます。
+
+### 5. 不正な署名のrequestを拒否できることを確認する
+
+```bash
+FUNCTION_URL=$(aws cloudformation describe-stacks --stack-name StripeWebhookExampleStack --query "Stacks[0].Outputs[?OutputKey=='FunctionUrl'].OutputValue" --output text)
+curl -i -X POST "$FUNCTION_URL" -H 'content-type: application/json' -H 'stripe-signature: t=1,v1=invalid' --data '{}'
+```
+
+HTTP 400と `invalid stripe signature` が返れば成功です。
+
+### 6. Stripeでテストイベントを発生させる
+
+```bash
+curl https://api.stripe.com/v1/customers -u "$STRIPE_TEST_SECRET_KEY:" -d email=cdk-webhook-example@example.com -d name="CDK Webhook Example"
+```
+
+### 7. CloudWatch Logsを確認する
+
+```bash
+LOG_GROUP_NAME=$(aws cloudformation describe-stacks --stack-name StripeWebhookExampleStack --query "Stacks[0].Outputs[?OutputKey=='LogGroupName'].OutputValue" --output text)
+aws logs filter-log-events --log-group-name "$LOG_GROUP_NAME" --limit 10
+```
+
+反映まで数十秒かかることがあります。`stripe_event_received` と `customer.created` が見えれば署名検証付き受信は成功です。signing secret本体はログへ出さないでください。
+
+### 8. 片付ける
+
+```bash
+corepack pnpm destroy
+```
+
+スタック削除時にStripe側のdestinationとsigning secret parameterも削除されます。自分で登録した `/stripe/test/api-key` は必要なければ別途削除してください。
+
 ## 自分のCDKスタックで使う
 
 ### Amazon EventBridgeに送る
@@ -189,10 +260,15 @@ const destination = new StripeWebhookDestination(stack, 'StripeWebhook', {
   url: 'https://example.com/stripe/webhook',
   enabledEvents: ['customer.created'],
   eventPayload: 'snapshot',
+  signingSecretParameterNamespace: 'customer-webhook',
 });
 ```
 
-signing secretは作成時だけStripeから返されます。このライブラリはそれをSSM SecureStringへ保存し、secret本体はテンプレートに出しません。受信Lambdaなどから読む場合はparameter ARNの読み取り権限を付けてください。
+signing secretは作成時だけStripeから返されます。このライブラリはそれをSSM SecureStringへ保存し、secret本体はテンプレートに出しません。`signingSecretParameterNamespace`を指定すると、保存先は `/stripe/event-destinations/<namespace>/<destination-id>/signing-secret` になります。namespaceは受信側ごとに一意にし、deploy後は変更しないでください。
+
+受信Lambdaを同じスタックで作り、そのLambda Function URLをdestinationへ渡す場合は、`examples/webhook`のようにnamespace配下を `GetParametersByPath`で読んでください。`destination.signingSecretParameterName`をLambdaの環境変数へ入れると、destination IDとLambda URLの間で循環依存になります。
+
+受信側が既存URLなどdestinationへ依存しない場合は、特定のparameterだけを読む権限を付けられます。
 
 ```ts
 destination.grantSigningSecretRead(lambdaFunction);
@@ -218,7 +294,7 @@ Lambda内ではsecret値を環境変数へ直接入れず、実行時にSSMか�
 | `metadata` | 任意 | Stripe metadata |
 | `snapshotApiVersion` | 任意 | `snapshot`時のStripe API version |
 
-`StripeWebhookDestination`は `url`が必須です。`StripeEventBridgeDestination`は必要な場合だけ `account`と`region`を指定できます。
+`StripeWebhookDestination`は `url`が必須です。`signingSecretParameterNamespace`は任意で、受信側ごとのsecret保存namespaceを作ります。`StripeEventBridgeDestination`は必要な場合だけ `account`と`region`を指定できます。
 
 ## ローカル開発
 
@@ -234,6 +310,10 @@ corepack pnpm build
 
 ```bash
 cd examples/basic
+corepack pnpm install
+corepack pnpm synth
+
+cd ../webhook
 corepack pnpm install
 corepack pnpm synth
 ```
