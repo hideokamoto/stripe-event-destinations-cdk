@@ -1,8 +1,9 @@
 import { createHmac } from 'node:crypto';
+import { inspect } from 'node:util';
 import { createStripeVerifier, type Verifier } from '@kotodayori/stripe';
 import type { APIGatewayProxyEventV2, Context } from 'aws-lambda';
 import Stripe from 'stripe';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createKotodayoriWebhookHandler, createMultiSecretVerifier } from '../src/handler';
 
 const timestamp = 1_700_000_000;
@@ -151,6 +152,30 @@ describe('createKotodayoriWebhookHandler', () => {
 
     expect(response.statusCode).toBe(400);
     expect(JSON.stringify(response)).not.toContain(secret);
+  });
+
+  it('does not write the raw payload or signature header to logs when verification fails', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const handler = createKotodayoriWebhookHandler({
+      listSecrets: async () => [secret],
+      createVerifier: stripeVerifierFactory(),
+    });
+    const header = signedHeader(payload, secret);
+
+    try {
+      const response = await handler(functionUrlEvent(`${payload} `, header), lambdaContext);
+
+      expect(response.statusCode).toBe(400);
+      const writtenLogs = errorLog.mock.calls
+        .map((args) =>
+          args.map((arg) => (typeof arg === 'string' ? arg : inspect(arg, { depth: 5 }))).join(' '),
+        )
+        .join('\n');
+      expect(writtenLogs).not.toContain(payload);
+      expect(writtenLogs).not.toContain(header);
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 
   it('verifies the exact bytes of a base64 encoded body', async () => {
