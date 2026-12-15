@@ -1,0 +1,23 @@
+{
+  "name": "stripe-event-destinations-cdk-webhook-kotodayori-example",
+  "private": true,
+  "scripts": {
+    "synth": "cdk synth",
+    "deploy": "cdk deploy --require-approval never",
+    "destroy": "cdk destroy --force"
+  },
+  "dependencies": {
+    "@aws-sdk/client-ssm": "3.1189.0",
+    "@kotodayori/lambda": "2.1.1",
+    "@kotodayori/stripe": "2.2.0",
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1",
+    "stripe": "23.3.0",
+    "stripe-event-destinations-cdk": "file:../.."
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164",
+    "aws-cdk": "^2.1100.2",
+    "esbuild": "0.28.2"
+  }
+}
